@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zgcm-infer"
+version = "0.2.1"
+description = "Modular vLLM plugin, MXFP4/W4A8 kernels, turnkey single-GPU serving recipes, and benchmarks for ZGCM models."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "ZGCM Team"},
+]
+keywords = ["vllm", "mxfp4", "w4a8", "quantization", "inference", "zgcm"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# Intentionally left empty so installing this plugin never overwrites an existing
+# CUDA-matched PyTorch / vLLM installation. Install into a vLLM >= 0.31.0 env.
+dependencies = []
+
+[project.optional-dependencies]
+runtime = [
+    "vllm>=0.31.0",
+    "humming-kernels>=0.1.16",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.urls]
+Homepage = "https://zgcagi.github.io/ZGCM-1.5/"
+Repository = "https://github.com/zgcagi/ZGCM-Infer"
+"Model Repo" = "https://github.com/zgcagi/ZGCM-1.5"
+"MXFP4 Weights" = "https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4"
+
+[project.scripts]
+zgcm-infer-doctor = "zgcm_infer.doctor:main"
+
+[project.entry-points."vllm.general_plugins"]
+zgcm_infer = "zgcm_infer.plugin:register"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
