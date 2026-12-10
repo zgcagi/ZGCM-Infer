@@ -37,10 +37,9 @@ python -m zgcm_infer.doctor
 
 ### 第二步：从 Hugging Face 下载 MXFP4 打包权重
 
-在 [`zgcagi/ZGCM-1.5-27B-MXFP4`](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4) 处于私有（private）访问阶段期间，请先用具有读取权限的 Hugging Face 账号登录一次：
+使用 Hugging Face CLI 即可匿名下载公开权重 [ZGCM-1.5-27B-MXFP4](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4)。
 
 ```bash
-hf auth login  # 模型仓私有期间首次下载需执行一次
 export MODEL_PATH="$HOME/models/ZGCM-1.5-27B-MXFP4"
 hf download zgcagi/ZGCM-1.5-27B-MXFP4 --local-dir "$MODEL_PATH"
 ```

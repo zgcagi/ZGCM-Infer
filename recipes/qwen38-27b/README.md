@@ -60,10 +60,9 @@ Notes              : Full 256K multimodal serving on one 80 GB GPU (SM90 W4A8).
 
 ### Step 3: Download the MXFP4 checkpoint from Hugging Face
 
-While [`zgcagi/ZGCM-1.5-27B-MXFP4`](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4) is private, log in once with an authorized Hugging Face account:
+Download the public checkpoint [`zgcagi/ZGCM-1.5-27B-MXFP4`](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4) with the Hugging Face CLI.
 
 ```bash
-hf auth login  # required once while the repository is private
 export MODEL_PATH="$HOME/models/ZGCM-1.5-27B-MXFP4"
 hf download zgcagi/ZGCM-1.5-27B-MXFP4 --local-dir "$MODEL_PATH"
 ```

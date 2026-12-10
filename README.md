@@ -8,14 +8,13 @@ ZGCM Team · Zhongguancun Academy · Zhongguancun Institute of Artificial Intell
 
 ## Deploy on one H100
 
-Start with a Linux environment containing a CUDA-matched PyTorch installation, vLLM and Humming. The reference setup used H100 80 GB and vLLM 0.31.0. The plugin requires Python 3.10+ and `humming-kernels>=0.1.16`. Use the [MXFP4 checkpoint](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4) for this recipe. While the repository is private, sign in with a Hugging Face account that has read access.
+Start with a Linux environment containing a CUDA-matched PyTorch installation, vLLM and Humming. The reference setup used H100 80 GB and vLLM 0.31.0. The plugin requires Python 3.10+ and `humming-kernels>=0.1.16`. Use the [MXFP4 checkpoint](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4) for this recipe. The checkpoint is publicly downloadable.
 
 ```bash
 git clone https://github.com/zgcagi/ZGCM-Infer.git
 cd ZGCM-Infer
 python -m pip install --no-deps -e .
 
-hf auth login  # once per environment for private model access
 export MODEL_PATH="$HOME/models/ZGCM-1.5-27B-MXFP4"
 hf download zgcagi/ZGCM-1.5-27B-MXFP4 --local-dir "$MODEL_PATH"
 

@@ -19,10 +19,9 @@ python -m zgcm_infer.doctor
 
 ## 2. 下载权重并单卡启动
 
-模型仓处于私有（private）期间，首次下载前请先使用具有读取权限的 Hugging Face 账号执行 `hf auth login`：
+使用 Hugging Face CLI 即可匿名下载公开权重 [ZGCM-1.5-27B-MXFP4](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4)。
 
 ```bash
-hf auth login  # 模型仓私有期间首次下载执行一次
 export MODEL_PATH="$HOME/models/ZGCM-1.5-27B-MXFP4"
 hf download zgcagi/ZGCM-1.5-27B-MXFP4 --local-dir "$MODEL_PATH"
 
