@@ -36,7 +36,9 @@ case "$PRESET" in
         export MAX_NUM_BATCHED_TOKENS="${MAX_NUM_BATCHED_TOKENS:-2048}"
         export MAX_NUM_SEQS="${MAX_NUM_SEQS:-16}"
         export TEXT_ONLY="${TEXT_ONLY:-0}"
-        export MM_LIMIT="${MM_LIMIT:-{\"image\":4,\"video\":0}}"
+        if [[ -z "${MM_LIMIT:-}" ]]; then
+            export MM_LIMIT='{"image":4,"video":0}'
+        fi
         export MM_MAX_PIXELS="${MM_MAX_PIXELS:-524288}"
         ;;
     low_vram|wsl|desktop)
