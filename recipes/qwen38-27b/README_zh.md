@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- |
 | **1×80 GB H100 / H200 / H800（主力推荐）** | `recipes/qwen38-27b/serve_1x80g.sh` | **`w4a8`** | **256K** | **单卡即可跑满 256K 多模态 + 思考链 + 工具调用**（空闲 KV 显存约 `49.3 GiB`，默认开启前缀缓存） |
 | **1×80 GB A100 (SM80)** | `recipes/qwen38-27b/serve_1x80g.sh` | `auto`（自动回退 W4A16） | **256K** | 自动识别非 Hopper 架构并平滑切换 W4A16 |
-| **1×32 GB 显卡** | `recipes/qwen38-27b/serve_1x32g.sh` | `auto` (W4A16) | **64K** | 单卡支持多模态 + 64K 上下文 |
+| **1×32 GB 显卡** | `recipes/qwen38-27b/serve_1x32g.sh` | `auto` (W4A16) | **128K** | 单卡支持多模态 + 128K 上下文 |
 | **1×24 GB 显卡（如 RTX 4090）** | `recipes/qwen38-27b/serve_1x24g.sh` | `auto` (W4A16) | **32K**（开 FP8 KV 可升 **64K**） | 默认开启 `TEXT_ONLY=1` 预留充足 KV 显存 |
 
 ---
@@ -77,9 +77,15 @@ bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=65536 \
   bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 
-# 单卡 32 GB（64K 多模态）
+# 单卡 32 GB（128K 多模态）
 bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
 
+```
+
+H100 限显存实测中，32 GB 档用 BF16 KV 完成了 131,040 输入 + 32 输出，峰值 30.29 GiB；24 GB 档用 FP8 KV 完成了 65,500 输入 + 32 输出，峰值 21.67 GiB。消费卡使用不同内核，桌面显存紧张时可将 32 GB 档设为 `MAX_MODEL_LEN=65536`。以下是 32 GB 单并发 256K 纯文本实验配置，消费卡满窗生成待验证。
+
+```bash
+KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=262144 TEXT_ONLY=1 MAX_NUM_SEQS=1 bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
 ```
 
 ## 4. OpenAI Python SDK 调用示例

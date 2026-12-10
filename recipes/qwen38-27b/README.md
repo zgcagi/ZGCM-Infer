@@ -12,7 +12,7 @@ This guide walks you through serving the packed mixed-precision MXFP4 checkpoint
 | --- | --- | --- | --- | --- |
 | **1×80 GB H100 / H200 / H800 (Recommended)** | `recipes/qwen38-27b/serve_1x80g.sh` | **`w4a8`** | **256K** | Full multimodal + `<think>` reasoning + tool calling on **one GPU** (`~49.3 GiB` free KV cache, prefix caching on) |
 | **1×80 GB A100 (SM80)** | `recipes/qwen38-27b/serve_1x80g.sh` | `auto` (W4A16 fallback) | **256K** | Automatically detects non-Hopper GPU and switches to W4A16 |
-| **1×32 GB GPU** | `recipes/qwen38-27b/serve_1x32g.sh` | `auto` (W4A16) | **64K** | Single-GPU multimodal + reasoning |
+| **1×32 GB GPU** | `recipes/qwen38-27b/serve_1x32g.sh` | `auto` (W4A16) | **128K** | Single-GPU multimodal + reasoning |
 | **1×24 GB GPU (e.g. RTX 4090)** | `recipes/qwen38-27b/serve_1x24g.sh` | `auto` (W4A16) | **32K** (`64K` w/ FP8 KV) | Defaults to `TEXT_ONLY=1` for generous KV headroom |
 
 ---
@@ -91,9 +91,15 @@ bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=65536 \
   bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 
-# Single 32 GB GPU (64K context, multimodal enabled)
+# Single 32 GB GPU (128K context, multimodal enabled)
 bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
 
+```
+
+The H100 budget test completed 131,040 input + 32 output tokens with BF16 KV at 30.29 GiB peak. Consumer GPUs use a different kernel. If desktop memory is tight, set `MAX_MODEL_LEN=65536`. For an experimental single-request 256K text profile with FP8 KV, use the following command. Full-window generation on a 32 GB consumer GPU remains unverified.
+
+```bash
+KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=262144 TEXT_ONLY=1 MAX_NUM_SEQS=1 bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
 ```
 
 ### 3.2 Direct `vllm serve` (for Docker / Kubernetes)

@@ -36,8 +36,10 @@ python examples/smoke_test.py --base-url http://127.0.0.1:8000 --multimodal
 | GPU | Activation precision | Default context | Recipe |
 | --- | --- | ---: | --- |
 | H100 80 GB | Dynamic FP8 per token | 256K | [Hopper](recipes/qwen38-27b/serve_1x80g.sh) |
-| 32 GB consumer GPU | BF16 (W4A16) | 64K | [32 GB](recipes/qwen38-27b/serve_1x32g.sh) |
+| 32 GB consumer GPU | BF16 (W4A16) | 128K | [32 GB](recipes/qwen38-27b/serve_1x32g.sh) |
 | 24 GB consumer GPU | BF16 (W4A16), text only | 32K | [24 GB](recipes/qwen38-27b/serve_1x24g.sh) |
+
+With a 32 GB budget on an H100, W4A8 with BF16 KV completed 131,040 input tokens plus 32 output tokens at a 30.29 GiB peak. With a 24 GB budget, FP8 KV completed 65,500 plus 32 at 21.67 GiB. Consumer cards use a different kernel and available memory varies. For more headroom on a desktop, set `MAX_MODEL_LEN=65536` on the 32 GB recipe. On 32 GB, a 256K single-request text profile with FP8 KV is experimental. See the [workstation recipes](recipes/qwen38-27b/README.md).
 
 The three recipes use the same 18.99 GB model download. Available KV cache depends on the GPU, runtime and context length.
 

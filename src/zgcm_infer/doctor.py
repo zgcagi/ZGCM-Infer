@@ -91,7 +91,7 @@ def recommend_qwen38_27b(gpus: list[dict[str, Any]]) -> dict[str, str]:
         return {
             "mode": "auto (W4A16)",
             "recipe": "bash recipes/qwen38-27b/serve_1x32g.sh <MODEL_PATH>",
-            "note": "Single 32 GB GPU, 64K context.",
+            "note": "Single 32 GB GPU, 128K context with BF16 KV by default. Set MAX_MODEL_LEN=65536 if available memory is limited.",
         }
 
     if min_vram >= 22.0:

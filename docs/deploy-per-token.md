@@ -2,7 +2,7 @@
 
 只需 **一张 H100 80 GB**，即可使用 `ZGCM-Infer` 以 W4A8 模式完整运行 **[`zgcagi/ZGCM-1.5-27B-MXFP4`](https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4)**（打包后权重约 `17.69 GiB`，包含 340 个 MXFP4 投影与 61 个 W8A16 投影），单卡支持 **256K 上下文、多模态图片输入、`<think>` 思考链与函数工具调用**。
 
-> 更完整的多档显卡配置（24 GB / 32 GB / A100）、SDK 示例与排障说明见 **[完整中文部署教程](../recipes/qwen38-27b/README_zh.md)**。
+> 更完整的多档显卡配置（24 GB 默认 32K、FP8 KV 可尝试 64K；32 GB 默认 128K BF16 KV；以及 A100）、SDK 示例与排障说明见 **[完整中文部署教程](../recipes/qwen38-27b/README_zh.md)**。
 
 ## 1. 安装插件与环境自检
 
