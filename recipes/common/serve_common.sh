@@ -17,17 +17,48 @@ PORT="${PORT:-8000}"
 TP_SIZE="${TP_SIZE:-1}"
 DP_SIZE="${DP_SIZE:-1}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-65536}"
-GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.90}"
+USER_SET_MEM_UTIL="${GPU_MEMORY_UTILIZATION:+1}"
+GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-${DEFAULT_GPU_MEMORY_UTILIZATION:-0.90}}"
+AUTO_VRAM_GUARD="${AUTO_VRAM_GUARD:-1}"
 MAX_NUM_BATCHED_TOKENS="${MAX_NUM_BATCHED_TOKENS:-8192}"
 MAX_NUM_SEQS="${MAX_NUM_SEQS:-128}"
 KV_CACHE_DTYPE="${KV_CACHE_DTYPE:-auto}"
 TEXT_ONLY="${TEXT_ONLY:-0}"
 ENABLE_PREFIX_CACHING="${ENABLE_PREFIX_CACHING:-1}"
+ENFORCE_EAGER="${ENFORCE_EAGER:-0}"
 LOAD_STRATEGY="${LOAD_STRATEGY:-prefetch}"
+REASONING_PARSER="${REASONING_PARSER:-qwen3}"
+TOOL_CALL_PARSER="${TOOL_CALL_PARSER:-qwen3_coder}"
+MM_MIN_PIXELS="${MM_MIN_PIXELS:-65536}"
+MM_MAX_PIXELS="${MM_MAX_PIXELS:-1048576}"
 if [[ -z "${MM_LIMIT:-}" ]]; then
     MM_LIMIT='{"image":128,"video":0}'
 fi
 GDN_PREFILL_BACKEND="${GDN_PREFILL_BACKEND:-auto}"
+
+# Desktop / WSL2 VRAM guard: if display/OS processes already occupy part of GPU memory
+# and GPU_MEMORY_UTILIZATION was not manually pinned, clamp utilization below current free ratio
+# so vLLM never aborts at startup with "Free memory on device is less than desired utilization".
+if [[ "$AUTO_VRAM_GUARD" == "1" && -z "$USER_SET_MEM_UTIL" ]]; then
+    mem_line="$(nvidia-smi --query-gpu=memory.free,memory.total --format=csv,noheader,nounits 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)"
+    if [[ "$mem_line" =~ ^([0-9]+),([0-9]+)$ ]]; then
+        free_mib="${BASH_REMATCH[1]}"
+        total_mib="${BASH_REMATCH[2]}"
+        if (( total_mib > 0 )); then
+            adjusted="$(awk -v f="$free_mib" -v t="$total_mib" -v u="$GPU_MEMORY_UTILIZATION" 'BEGIN {
+                free_ratio = f / t;
+                safe = free_ratio - 0.03;
+                if (free_ratio < u + 0.01 && safe >= 0.75 && safe < u) {
+                    printf "%.2f", safe;
+                }
+            }')"
+            if [[ -n "$adjusted" ]]; then
+                echo "[zgcm-infer] Detected ${free_mib}/${total_mib} MiB free VRAM (desktop/shared GPU); adjusting GPU_MEMORY_UTILIZATION ${GPU_MEMORY_UTILIZATION} -> ${adjusted}." >&2
+                GPU_MEMORY_UTILIZATION="$adjusted"
+            fi
+        fi
+    fi
+fi
 
 # Raise open-file limit for high-concurrency / multi-replica serving.
 ulimit -n 65535 2>/dev/null || true
@@ -60,16 +91,25 @@ elif [[ "$ENABLE_PREFIX_CACHING" == "1" ]]; then
     extra_args+=(--enable-prefix-caching)
 fi
 
+if [[ "$ENFORCE_EAGER" == "1" ]]; then
+    extra_args+=(--enforce-eager)
+fi
+
 if [[ "$TEXT_ONLY" == "1" ]]; then
     extra_args+=(--language-model-only)
 else
     extra_args+=(
         --limit-mm-per-prompt "$MM_LIMIT"
-        --mm-processor-kwargs '{"min_pixels":65536,"max_pixels":1048576}'
-        --reasoning-parser qwen3
-        --enable-auto-tool-choice
-        --tool-call-parser qwen3_coder
+        --mm-processor-kwargs "{\"min_pixels\":${MM_MIN_PIXELS},\"max_pixels\":${MM_MAX_PIXELS}}"
     )
+fi
+
+if [[ -n "$REASONING_PARSER" && "$REASONING_PARSER" != "none" ]]; then
+    extra_args+=(--reasoning-parser "$REASONING_PARSER")
+fi
+
+if [[ -n "$TOOL_CALL_PARSER" && "$TOOL_CALL_PARSER" != "none" ]]; then
+    extra_args+=(--enable-auto-tool-choice --tool-call-parser "$TOOL_CALL_PARSER")
 fi
 
 if [[ "$GDN_PREFILL_BACKEND" == "triton" ]]; then

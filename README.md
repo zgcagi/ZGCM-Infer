@@ -31,15 +31,18 @@ curl --fail http://127.0.0.1:8000/v1/models
 python examples/smoke_test.py --base-url http://127.0.0.1:8000 --multimodal
 ```
 
-## Single-GPU memory budgets
+## GPU memory budgets & workstation presets
 
-| GPU | Activation precision | Default context | Recipe |
-| --- | --- | ---: | --- |
-| H100 80 GB | Dynamic FP8 per token | 256K | [Hopper](recipes/qwen38-27b/serve_1x80g.sh) |
-| 32 GB consumer GPU | BF16 (W4A16) | 64K | [32 GB](recipes/qwen38-27b/serve_1x32g.sh) |
-| 24 GB consumer GPU | BF16 (W4A16), text only | 32K | [24 GB](recipes/qwen38-27b/serve_1x24g.sh) |
+| Hardware | Precision & capabilities | Context (`PRESET` / `TOPOLOGY`) | Recipe |
+| --- | --- | --- | --- |
+| **1×80 GB H100** | Dynamic FP8 per token (`w4a8`), Vision + Tools + `<think>` | **256K** | [serve_1x80g.sh](recipes/qwen38-27b/serve_1x80g.sh) |
+| **1×32 GB GPU** (e.g. RTX 5090) | BF16 (`W4A16`), Vision + Tools + `<think>` | **64K** (`PRESET=128k` / `PRESET=256k` w/ FP8 KV) | [serve_1x32g.sh](recipes/qwen38-27b/serve_1x32g.sh) |
+| **2×32 GB GPUs** (e.g. 2×RTX 5090) | BF16 (`W4A16`), Vision + Tools + `<think>` | **64K** (`TOPOLOGY=dp2` zero-comm) / **256K** (`tp2`) | [serve_2x32g.sh](recipes/qwen38-27b/serve_2x32g.sh) |
+| **1×24 GB GPU** (RTX 3090 / 4090 / L4) | BF16 (`W4A16`), Tools + `<think>` (+ optional Vision) | **32K** (`PRESET=64k` / `multimodal` / `low_vram`) | [serve_1x24g.sh](recipes/qwen38-27b/serve_1x24g.sh) |
+| **2×24 GB GPUs** (2×RTX 3090 / 4090) | BF16 (`W4A16`), Vision + Tools + `<think>` | **128K** (`TOPOLOGY=tp2`) / **32K–64K** (`dp2`) | [serve_2x24g.sh](recipes/qwen38-27b/serve_2x24g.sh) |
+| **4×24 GB GPUs** (4×RTX 4090 / L4) | BF16 (`W4A16`), Vision + Tools + `<think>` | **128K** (`TOPOLOGY=tp2_dp2`) / **32K–64K** (`dp4`) | [serve_4x24g.sh](recipes/qwen38-27b/serve_4x24g.sh) |
 
-The three recipes use the same 18.99 GB model download. Available KV cache depends on the GPU, runtime and context length.
+All recipes use the same 18.99 GB model download, keep `<think>` reasoning (`qwen3`) and coding tool calls (`qwen3_coder`) enabled, and automatically adjust `gpu-memory-utilization` on desktop Linux / WSL2 GPUs when display processes occupy VRAM. See the [English deployment guide](recipes/qwen38-27b/README.md) or [中文部署教程](recipes/qwen38-27b/README_zh.md) for copy-paste workstation presets.
 
 ## Evaluation Results
 
