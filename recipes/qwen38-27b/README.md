@@ -8,12 +8,17 @@ This guide walks you through serving the packed mixed-precision MXFP4 checkpoint
 
 ## 1. Pick Your Deployment Recipe
 
-| Your Hardware | Recommended Script | Default Precision Mode | Max Context | Notes |
+| Your Hardware | Recommended Script & Preset | Default Precision | Context & Modalities | Notes |
 | --- | --- | --- | --- | --- |
-| **1×80 GB H100 / H200 / H800 (Recommended)** | `recipes/qwen38-27b/serve_1x80g.sh` | **`w4a8`** | **256K** | Full multimodal + `<think>` reasoning + tool calling on **one GPU** (`~49.3 GiB` free KV cache, prefix caching on) |
-| **1×80 GB A100 (SM80)** | `recipes/qwen38-27b/serve_1x80g.sh` | `auto` (W4A16 fallback) | **256K** | Automatically detects non-Hopper GPU and switches to W4A16 |
-| **1×32 GB GPU** | `recipes/qwen38-27b/serve_1x32g.sh` | `auto` (W4A16) | **128K** | Single-GPU multimodal + reasoning |
-| **1×24 GB GPU (e.g. RTX 4090)** | `recipes/qwen38-27b/serve_1x24g.sh` | `auto` (W4A16) | **32K** (`64K` w/ FP8 KV) | Defaults to `TEXT_ONLY=1` for generous KV headroom |
+| **1×80 GB H100 / H200 / H800 (Recommended)** | `recipes/qwen38-27b/serve_1x80g.sh` | **`w4a8`** | **256K** · Vision + Tools + `<think>` | **Full model on 1 GPU** (`~49.3 GiB` free KV, prefix caching on) |
+| **1×80 GB A100 (SM80)** | `recipes/qwen38-27b/serve_1x80g.sh` | `auto` (W4A16) | **256K** · Vision + Tools + `<think>` | Auto-detects non-Hopper GPU and switches to W4A16 |
+| **1×32 GB GPU (e.g. RTX 5090)** | `recipes/qwen38-27b/serve_1x32g.sh` | `auto` (W4A16) | **128K** (`PRESET=64k` / `PRESET=256k`) · Vision + Tools | 256K with FP8 KV is experimental |
+| **2×32 GB GPUs (e.g. 2×RTX 5090)** | `recipes/qwen38-27b/serve_2x32g.sh` | `auto` (W4A16) | **64K** (`TOPOLOGY=dp2`) or **256K** (`TOPOLOGY=tp2`) | Zero-comm DP2 for maximum throughput, or TP2 for 256K native BF16 KV |
+| **1×24 GB GPU (RTX 3090 / 4090 / L4)** | `recipes/qwen38-27b/serve_1x24g.sh` | `auto` (W4A16) | **32K** (`PRESET=64k` / `multimodal` / `low_vram`) | Reasoning + coding tools on all presets; auto-guards desktop/WSL2 display VRAM |
+| **2×24 GB GPUs (2×RTX 3090 / 4090)** | `recipes/qwen38-27b/serve_2x24g.sh` | `auto` (W4A16) | **128K** · Vision + Tools (`TOPOLOGY=tp2`) | `~8.7 GiB` weights/GPU (`>12 GiB` KV/GPU); or `TOPOLOGY=dp2` zero-comm |
+| **4×24 GB GPUs (4×RTX 4090 / L4)** | `recipes/qwen38-27b/serve_4x24g.sh` | `auto` (W4A16) | **128K** · Vision + Tools (`TOPOLOGY=tp2_dp2`) | 2×TP2 replicas; or `TOPOLOGY=dp4` zero-comm across 4 cards |
+
+With memory budgets on H100, BF16 KV completed 131,040 input + 32 output tokens at a 30.29 GiB peak; FP8 KV completed 65,500 + 32 at 21.67 GiB. Consumer GPUs use different kernels. Full-window 256K generation on a 32 GB consumer GPU remains unverified.
 
 ---
 
@@ -81,25 +86,55 @@ ZGCM_INFER_ACTIVE profile=qwen38_27b mxfp4_mode=w4a8 w8_backend=humming scale_mo
 
 ## 3. Additional Launch Recipes
 
-### 3.1 Consumer & Workstation GPUs (24 GB / 32 GB)
+### 3.1 24 GB & 32 GB Consumer / Workstation Cookbook (RTX 3090 / 4090 / 5090 / L4 / A10G)
 
+All 24 GB and 32 GB recipes keep **`<think>` reasoning (`--reasoning-parser qwen3`) and coding tool calls (`--tool-call-parser qwen3_coder`) enabled** out of the box, and include an automatic **desktop / WSL2 free-VRAM guard** so background display processes will not crash vLLM startup.
+
+#### Single 24 GB GPU (`serve_1x24g.sh`)
 ```bash
-# Single 24 GB GPU (32K context, text-only default)
+# Default (PRESET=32k): 32K context, BF16 KV, text + reasoning + tool calling (~21.6 GiB peak)
 bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 
-# Single 24 GB GPU at 64K context using FP8 KV cache
-KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=65536 \
-  bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
+# Double context to 64K using FP8 KV cache (~21.7 GiB peak)
+PRESET=64k bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 
-# Single 32 GB GPU (128K context, multimodal enabled)
-bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
+# Enable Multimodal Vision + tool calling on a single 24 GB card (16K context, FP8 KV)
+PRESET=multimodal bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 
+# Desktop Linux / Windows WSL2 where monitors/OS already occupy 1–2 GiB VRAM (16K, FP8 KV, eager)
+PRESET=low_vram bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"
 ```
 
-The H100 budget test completed 131,040 input + 32 output tokens with BF16 KV at 30.29 GiB peak. Consumer GPUs use a different kernel. If desktop memory is tight, set `MAX_MODEL_LEN=65536`. For an experimental single-request 256K text profile with FP8 KV, use the following command. Full-window generation on a 32 GB consumer GPU remains unverified.
-
+#### Dual & Quad 24 GB GPUs (`serve_2x24g.sh`, `serve_4x24g.sh`)
 ```bash
-KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=262144 TEXT_ONLY=1 MAX_NUM_SEQS=1 bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
+# 2×24 GB (TP=2 default): ~8.7 GiB weights/GPU -> unlocks full Vision + 128K context
+bash recipes/qwen38-27b/serve_2x24g.sh "$MODEL_PATH"
+
+# 2×24 GB on consumer PCIe motherboards where P2P/IOMMU hangs during NCCL init:
+NCCL_P2P_DISABLE=1 bash recipes/qwen38-27b/serve_2x24g.sh "$MODEL_PATH"
+
+# 2×24 GB zero-communication dual replicas (no PCIe P2P traffic at all):
+TOPOLOGY=dp2 KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=65536 \
+  bash recipes/qwen38-27b/serve_2x24g.sh "$MODEL_PATH"
+
+# 4×24 GB: TP2×DP2 (128K multimodal, default) or TOPOLOGY=dp4 (4 zero-comm replicas)
+bash recipes/qwen38-27b/serve_4x24g.sh "$MODEL_PATH"
+```
+
+#### Single & Dual 32 GB GPUs (`serve_1x32g.sh`, `serve_2x32g.sh` — e.g. RTX 5090)
+```bash
+# Single 32 GB default: 128K with BF16 KV
+bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
+
+# Reduce to 64K for additional headroom
+PRESET=64k bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
+
+# Experimental 256K text profile with FP8 KV and one request
+TEXT_ONLY=1 MAX_NUM_SEQS=1 PRESET=256k bash recipes/qwen38-27b/serve_1x32g.sh "$MODEL_PATH"
+
+# 2×32 GB: zero-communication DP2 (default) or TOPOLOGY=tp2 (256K BF16 KV)
+bash recipes/qwen38-27b/serve_2x32g.sh "$MODEL_PATH"
+TOPOLOGY=tp2 bash recipes/qwen38-27b/serve_2x32g.sh "$MODEL_PATH"
 ```
 
 ### 3.2 Direct `vllm serve` (for Docker / Kubernetes)
@@ -175,6 +210,14 @@ resp_mm = client.chat.completions.create(
 print(resp_mm.choices[0].message.content)
 ```
 
+### 4.3 Connecting Coding Agents & Local Clients (OpenHands / Cline / Roo Code / Open WebUI)
+
+Because every recipe enables `--enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3`, you can point OpenAI-compatible coding agents and chat UIs directly at your server:
+
+- **API Base URL**: `http://<server-ip>:8000/v1`
+- **API Key**: `EMPTY` (or any non-empty placeholder string)
+- **Model ID**: `zgcm-1.5` (override at launch with `SERVED_MODEL_NAME=...`)
+
 ---
 
 ## 5. Common Environment Overrides
@@ -198,7 +241,9 @@ print(resp_mm.choices[0].message.content)
    - Make sure `pip install --no-deps -e .` was run in the exact same Python environment as `vllm`, and check with `python -m zgcm_infer.doctor`.
 2. **`RuntimeError: ZGCM_INFER_MXFP4_MODE=w4a8 requires SM90 GPU`**
    - You forced `w4a8` on a non-Hopper GPU (A100 / RTX 4090 / RTX 5090). Unset `ZGCM_INFER_MXFP4_MODE` or set `ZGCM_INFER_MXFP4_MODE=auto` so the plugin selects W4A16 automatically.
-3. **OOM on a 24 GB GPU**
-   - Keep `TEXT_ONLY=1` and `MAX_MODEL_LEN=32768`, or add `KV_CACHE_DTYPE=fp8` for 64K context. Verify no other process holds GPU memory (`nvidia-smi`).
-4. **Switched quantization modes and hit a compile-cache mismatch**
+3. **OOM or `Free memory on device is less than desired GPU memory utilization` on a 24 GB Desktop / WSL2 GPU**
+   - `serve_common.sh` automatically adjusts `GPU_MEMORY_UTILIZATION` downward when display/OS processes occupy VRAM. If desktop apps consume >2 GiB, use `PRESET=low_vram bash recipes/qwen38-27b/serve_1x24g.sh "$MODEL_PATH"` (enables FP8 KV + `--enforce-eager` to save CUDA Graph memory).
+4. **Multi-GPU `TP=2` hangs during startup on consumer PCIe motherboards (2×/4× RTX 3090 or 4090)**
+   - Consumer boards with IOMMU/ACS enabled often block direct PCIe P2P transfers. Prepend `NCCL_P2P_DISABLE=1` (e.g. `NCCL_P2P_DISABLE=1 bash recipes/qwen38-27b/serve_2x24g.sh "$MODEL_PATH"`), or switch to zero-communication data parallelism (`TOPOLOGY=dp2` / `TOPOLOGY=dp4`).
+5. **Switched quantization modes and hit a compile-cache mismatch**
    - Use the provided recipes or export `VLLM_CACHE_ROOT="$(python -m zgcm_infer.cache_root)"` before starting `vllm serve`.

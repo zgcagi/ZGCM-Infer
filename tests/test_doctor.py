@@ -25,11 +25,13 @@ def test_recommend_qwen38_27b_tiers():
     assert "serve_1x80g.sh" in rec_a100["recipe"]
 
     rtx5090_2 = [{"index": i, "name": "NVIDIA RTX 5090", "capability": [12, 0], "vram_gib": 31.8} for i in range(2)]
-    assert "serve_1x32g.sh" in recommend_qwen38_27b(rtx5090_2)["recipe"]
+    assert "serve_2x32g.sh" in recommend_qwen38_27b(rtx5090_2)["recipe"]
     assert "serve_1x32g.sh" in recommend_qwen38_27b(rtx5090_2[:1])["recipe"]
 
-    rtx4090_1 = [{"index": 0, "name": "NVIDIA RTX 4090", "capability": [8, 9], "vram_gib": 23.6}]
-    assert "serve_1x24g.sh" in recommend_qwen38_27b(rtx4090_1)["recipe"]
+    rtx4090_4 = [{"index": i, "name": "NVIDIA RTX 4090", "capability": [8, 9], "vram_gib": 23.6} for i in range(4)]
+    assert "serve_4x24g.sh" in recommend_qwen38_27b(rtx4090_4)["recipe"]
+    assert "serve_2x24g.sh" in recommend_qwen38_27b(rtx4090_4[:2])["recipe"]
+    assert "serve_1x24g.sh" in recommend_qwen38_27b(rtx4090_4[:1])["recipe"]
 
     small = [{"index": 0, "name": "Small GPU", "capability": [8, 6], "vram_gib": 12.0}]
     assert recommend_qwen38_27b(small)["mode"] == "insufficient_vram"

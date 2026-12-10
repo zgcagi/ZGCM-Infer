@@ -74,6 +74,7 @@ def recommend_qwen38_27b(gpus: list[dict[str, Any]]) -> dict[str, str]:
             "note": "Install on a CUDA GPU host (24 GB+ VRAM) to serve Qwen3.8-27B MXFP4.",
         }
 
+    count = len(gpus)
     min_vram = min(g["vram_gib"] for g in gpus)
     cap = tuple(gpus[0]["capability"])
     is_hopper = cap == (9, 0)
@@ -88,17 +89,38 @@ def recommend_qwen38_27b(gpus: list[dict[str, Any]]) -> dict[str, str]:
         }
 
     if min_vram >= 30.0:
+        if count >= 2:
+            return {
+                "mode": "auto (W4A16)",
+                "recipe": "bash recipes/qwen38-27b/serve_2x32g.sh <MODEL_PATH>",
+                "alt_recipe": "TOPOLOGY=tp2 bash recipes/qwen38-27b/serve_2x32g.sh <MODEL_PATH>",
+                "note": "Zero-comm DP2 (64K multimodal, highest throughput); use TOPOLOGY=tp2 for full 256K in native BF16 KV.",
+            }
         return {
             "mode": "auto (W4A16)",
             "recipe": "bash recipes/qwen38-27b/serve_1x32g.sh <MODEL_PATH>",
-            "note": "Single 32 GB GPU, 128K context with BF16 KV by default. Set MAX_MODEL_LEN=65536 if available memory is limited.",
+            "note": "Single 32 GB GPU (128K BF16 KV default; use PRESET=64k for additional headroom or try PRESET=256k with FP8 KV).",
         }
 
     if min_vram >= 22.0:
+        if count >= 4:
+            return {
+                "mode": "auto (W4A16)",
+                "recipe": "bash recipes/qwen38-27b/serve_4x24g.sh <MODEL_PATH>",
+                "alt_recipe": "TOPOLOGY=dp4 bash recipes/qwen38-27b/serve_4x24g.sh <MODEL_PATH>",
+                "note": "TP2xDP2 (128K multimodal); use TOPOLOGY=dp4 for 4 zero-comm replicas (prepend NCCL_P2P_DISABLE=1 if PCIe P2P hangs).",
+            }
+        if count >= 2:
+            return {
+                "mode": "auto (W4A16)",
+                "recipe": "bash recipes/qwen38-27b/serve_2x24g.sh <MODEL_PATH>",
+                "alt_recipe": "TOPOLOGY=dp2 bash recipes/qwen38-27b/serve_2x24g.sh <MODEL_PATH>",
+                "note": "TP2 unlocks full Multimodal Vision + 128K context on 2x24 GB; use TOPOLOGY=dp2 for zero-comm dual replicas.",
+            }
         return {
             "mode": "auto (W4A16)",
             "recipe": "bash recipes/qwen38-27b/serve_1x24g.sh <MODEL_PATH>",
-            "note": "Single 24 GB GPU, 32K default (set KV_CACHE_DTYPE=fp8 MAX_MODEL_LEN=65536 for 64K).",
+            "note": "Single 24 GB GPU (PRESET=32k default; PRESET=64k for 64K FP8 KV; PRESET=multimodal for 16K Vision; PRESET=low_vram for WSL2/desktop).",
         }
 
     return {
